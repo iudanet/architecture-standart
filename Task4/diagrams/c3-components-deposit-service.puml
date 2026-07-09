@@ -1,0 +1,28 @@
+@startuml C3-Components-DepositService
+title Deposit Service — Component Diagram (передача ставок)
+
+!include <C4/C4_Component>
+
+LAYOUT_WITH_LEGEND()
+
+System_Ext(cc, "Система кол-центра банка", "Потребитель ставок по API")
+System_Ext(sftp, "SFTP-сервер", "Каталог обмена файлами")
+ContainerQueue(mq, "Message Queue", "RabbitMQ", "Актуальные ставки из АБС")
+
+Container_Boundary(deposit, "Deposit Service") {
+    Component(ratesApi, "Rates API", "REST controller", "Отдаёт актуальные ставки внутренним системам")
+    Component(ratesConsumer, "Rates Consumer", "AMQP listener", "Принимает обновления ставок из очереди")
+    Component(ratesRepo, "Rates Repository", "Repository", "Хранит реплику актуальных ставок")
+    Component(exporter, "Rate File Exporter", "Scheduled job", "Формирует файл ставок и выгружает на SFTP")
+    ComponentDb(cache, "Rates Cache/DB", "PostgreSQL", "Реплика ставок")
+}
+
+Rel(mq, ratesConsumer, "Обновления ставок", "AMQP")
+Rel(ratesConsumer, ratesRepo, "Сохраняет ставки")
+Rel(ratesRepo, cache, "CRUD", "SQL")
+Rel(cc, ratesApi, "GET /rates", "REST")
+Rel(ratesApi, ratesRepo, "Читает ставки")
+Rel(exporter, ratesRepo, "Читает ставки")
+Rel(exporter, sftp, "Выгружает файл", "SFTP")
+
+@enduml

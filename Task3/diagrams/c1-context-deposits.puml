@@ -1,0 +1,36 @@
+@startuml C1-Context-Deposits
+title Открытие депозитов онлайн (MVP) — Context Diagram (To-Be)
+
+!include <C4/C4_Context>
+
+LAYOUT_WITH_LEGEND()
+
+Person(client, "Клиент", "Действующий клиент банка")
+Person(newClient, "Новый клиент", "Ещё не идентифицирован")
+Person(ccOp, "Оператор кол-центра", "Обрабатывает лиды с сайта")
+Person(backoffice, "Менеджер бэк-офиса", "Согласует ставку и открывает депозит в АБС")
+
+System_Boundary(bank, "Банк «Стандарт»") {
+    System(site, "Сайт", "Список депозитов, подача заявки (лид)")
+    System(ib, "Интернет-банк", "Просмотр ставок и подача заявки на депозит онлайн")
+    System(deposit, "Deposit Service", "Новый сервис: приём и обработка заявок на депозит")
+    System(cc, "Система кол-центра", "Обработка лидов с сайта")
+    System(notify, "Notification Service", "СМС-уведомления клиенту")
+    System(abs, "АБС", "Ядро: единый источник ставок, согласование, открытие депозита")
+}
+
+System_Ext(telecom, "Телеком-оператор", "Доставка СМС")
+
+Rel(newClient, site, "Смотрит ставки, оставляет заявку", "HTTPS")
+Rel(client, ib, "Смотрит ставки, подаёт заявку", "HTTPS")
+Rel(site, cc, "Передаёт лид")
+Rel(ccOp, cc, "Обрабатывает лид, звонит клиенту")
+Rel(ib, deposit, "Ставки и заявки", "HTTPS")
+Rel(deposit, abs, "Заявки асинхронно", "Очередь")
+Rel(abs, deposit, "Актуальные ставки, статусы заявок", "Очередь")
+Rel(backoffice, abs, "Согласует ставку, открывает депозит")
+Rel(deposit, notify, "Инициирует уведомления")
+Rel(notify, telecom, "Отправка СМС")
+Rel(telecom, client, "СМС о ставке и открытии")
+
+@enduml
