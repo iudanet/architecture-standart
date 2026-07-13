@@ -1,0 +1,27 @@
+@startuml C1-Context-Rates
+title Передача ставок в кол-центры — Context Diagram
+
+!include <C4/C4_Context>
+
+LAYOUT_WITH_LEGEND()
+
+Person(ccOp, "Оператор кол-центра банка", "Консультирует по ставкам")
+Person(partnerOp, "Оператор партнёрского КЦ", "Консультирует по ставкам")
+
+System_Boundary(bank, "Банк «Стандарт»") {
+    System(abs, "АБС", "Единый источник ставок по депозитам")
+    System(deposit, "Deposit Service", "Витрина ставок: API и выгрузка в файл")
+    System(cc, "Система кол-центра банка", "Показывает ставки операторам банка")
+    System(sftp, "SFTP-сервер", "Обмен файлами со ставками")
+}
+
+System_Ext(partnerCC, "Система партнёрского КЦ", "Внешняя система партнёра (только файлы)")
+
+Rel(abs, deposit, "Актуальные ставки", "Очередь")
+Rel(cc, deposit, "Запрашивает ставки", "REST API")
+Rel(ccOp, cc, "Смотрит ставки")
+Rel(deposit, sftp, "Выгружает файл со ставками", "SFTP")
+Rel(partnerCC, sftp, "Забирает файл со ставками", "SFTP")
+Rel(partnerOp, partnerCC, "Смотрит ставки")
+
+@enduml

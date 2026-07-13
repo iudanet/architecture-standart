@@ -1,0 +1,75 @@
+@startuml C2-Containers-Deposits
+title Открытие депозитов онлайн (MVP) — Container Diagram (To-Be)
+
+!include <C4/C4_Container>
+
+LAYOUT_WITH_LEGEND()
+
+Person(client, "Клиент", "Действующий клиент")
+Person(newClient, "Новый клиент", "Не идентифицирован")
+Person(ccOp, "Оператор кол-центра")
+Person(backoffice, "Менеджер бэк-офиса")
+
+System_Boundary(bank, "Банк «Стандарт»") {
+
+    Container(site, "Сайт", "PHP + React.js", "Список депозитов, форма заявки (лид)")
+
+    System_Boundary(ibsys, "Интернет-банк") {
+        Container(proxy, "Reverse Proxy / балансер", "nginx", "Маршрутизация трафика (Strangler Fig)")
+        Container(ibWeb, "Web-приложение ИБ", "ASP.NET MVC / React", "UI: платежи, счета; витрина депозитов")
+        Container(ibCore, "Ядро ИБ (монолит)", "ASP.NET / .NET Framework", "Платежи, счета; функционал подрядчика")
+        ContainerDb(ibDb, "БД ИБ", "MS SQL", "Данные интернет-банка")
+    }
+
+    Container(deposit, "Deposit Service", "Java Spring Boot", "Приём заявок, витрина ставок, оркестрация")
+    ContainerDb(depositDb, "БД депозитов", "PostgreSQL", "Заявки, реплика ставок")
+
+    Container(notify, "Notification Service", "Java Spring Boot", "Формирование и отправка СМС")
+    Container(smsGw, "СМС-шлюз", "существующий", "Интеграция с телеком-оператором")
+
+    ContainerQueue(mq, "Message Queue", "RabbitMQ (Kafka — на перспективу)", "Асинхронный обмен заявками/статусами")
+
+    Container(cc, "Система кол-центра", "Spring Boot + PostgreSQL", "Обработка лидов")
+
+    System_Boundary(abssys, "АБС") {
+        Container(absClient, "Delphi-клиент", "Delphi", "Рабочее место бэк-офиса")
+        Container(absCore, "Ядро АБС", "PL/SQL", "Согласование ставок, открытие депозита, учёт")
+        ContainerDb(absDb, "БД АБС", "Oracle", "Счета, ставки (единый источник), договоры")
+        Container(absAdapter, "Интеграционный адаптер АБС", "PL/SQL / сервис", "Чтение из очереди, публикация ставок")
+    }
+}
+
+System_Ext(telecom, "Телеком-оператор", "Доставка СМС")
+
+' ==== Каналы клиента ====
+Rel(newClient, site, "Заявка (лид)", "HTTPS")
+Rel(client, proxy, "Работа с ИБ", "HTTPS")
+Rel(site, cc, "Передаёт лид", "HTTPS")
+Rel(ccOp, cc, "Обрабатывает лид")
+
+' ==== Интернет-банк (Strangler: proxy разводит трафик) ====
+Rel(proxy, ibWeb, "Платежи, счета", "HTTPS")
+Rel(proxy, deposit, "Ставки и заявки на депозит", "HTTPS/REST")
+Rel(ibWeb, ibCore, "Платежи, счета", "внутр. вызовы")
+Rel(ibCore, ibDb, "CRUD", "SQL")
+
+' ==== Deposit Service ====
+Rel(deposit, depositDb, "Заявки, кэш ставок", "SQL")
+Rel(deposit, mq, "Публикует заявку", "AMQP")
+Rel(deposit, notify, "Инициирует уведомление", "REST")
+
+' ==== Очередь <-> АБС ====
+Rel(absAdapter, mq, "Читает заявки / публикует статусы", "AMQP")
+Rel(absAdapter, absCore, "Регистрация заявки", "PL/SQL")
+Rel(absCore, absDb, "Ставки, депозиты, договоры", "SQL")
+Rel(absClient, absCore, "Согласование, открытие", "PL/SQL")
+Rel(backoffice, absClient, "Работа с заявкой")
+Rel(absAdapter, deposit, "Актуальные ставки", "через очередь")
+
+' ==== Уведомления ====
+Rel(mq, deposit, "Статусы заявок (читает)", "AMQP")
+Rel(notify, smsGw, "Запрос СМС", "REST")
+Rel(smsGw, telecom, "Отправка СМС")
+Rel(telecom, client, "СМС")
+
+@enduml
